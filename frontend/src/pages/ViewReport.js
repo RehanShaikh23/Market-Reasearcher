@@ -81,18 +81,18 @@ const ViewReport = () => {
 
   const CHART_COLORS = ['#002FA7', '#0A0A0A', '#4B5563', '#9CA3AF', '#059669', '#DC2626'];
 
-  // Prepare chart data
+  // Prepare chart data - with safety checks
   const historicalForecastData = [
-    ...(quantModel.historical_data || []),
-    ...(quantModel.forecast_data || [])
+    ...(Array.isArray(quantModel.historical_data) ? quantModel.historical_data : []),
+    ...(Array.isArray(quantModel.forecast_data) ? quantModel.forecast_data : [])
   ];
 
-  const segmentData = (quantModel.segment_distribution || []).map((seg, idx) => ({
+  const segmentData = (Array.isArray(quantModel.segment_distribution) ? quantModel.segment_distribution : []).map((seg, idx) => ({
     ...seg,
     color: CHART_COLORS[idx % CHART_COLORS.length]
   }));
 
-  const regionalData = (quantModel.regional_distribution || []).map((reg, idx) => ({
+  const regionalData = (Array.isArray(quantModel.regional_distribution) ? quantModel.regional_distribution : []).map((reg, idx) => ({
     ...reg,
     color: CHART_COLORS[idx % CHART_COLORS.length]
   }));
@@ -273,7 +273,14 @@ const ViewReport = () => {
           {/* Quantitative Model Tab */}
           {activeTab === 'quantitative' && (
             <div data-testid="tab-content-quantitative" className="space-y-6">
-              {segmentData.length > 0 && (
+              {!quantModel || Object.keys(quantModel).length === 0 ? (
+                <div className="card text-center py-12">
+                  <p className="text-[#4B5563] mb-2">Quantitative model not yet generated</p>
+                  <p className="text-sm text-[#9CA3AF]">Complete the Quantitative Modelling step to see market sizing data</p>
+                </div>
+              ) : (
+                <>
+                  {segmentData.length > 0 && (
                 <div className="card">
                   <h3 className="text-xl font-semibold text-[#0A0A0A] mb-4">Segment Distribution</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -346,13 +353,22 @@ const ViewReport = () => {
                   </ul>
                 </div>
               )}
+                </>
+              )}
             </div>
           )}
 
           {/* Strategic Report Tab */}
           {activeTab === 'strategic' && (
             <div data-testid="tab-content-strategic" className="space-y-6">
-              {strategicReport.market_thesis && (
+              {!strategicReport || Object.keys(strategicReport).length === 0 ? (
+                <div className="card text-center py-12">
+                  <p className="text-[#4B5563] mb-2">Strategic report not yet generated</p>
+                  <p className="text-sm text-[#9CA3AF]">Complete the Strategic Intelligence step to see comprehensive analysis</p>
+                </div>
+              ) : (
+                <>
+                  {strategicReport.market_thesis && (
                 <div className="card">
                   <h3 className="text-xl font-semibold text-[#0A0A0A] mb-3">Market Thesis</h3>
                   <p className="text-base leading-relaxed text-[#4B5563]">{strategicReport.market_thesis}</p>
@@ -420,13 +436,22 @@ const ViewReport = () => {
                   <p className="text-base leading-relaxed text-[#4B5563]">{strategicReport.strategic_recommendation}</p>
                 </div>
               )}
+                </>
+              )}
             </div>
           )}
 
           {/* QA Audit Tab */}
           {activeTab === 'audit' && (
             <div data-testid="tab-content-audit" className="space-y-6">
-              {qaAudit.consistency_score !== undefined && (
+              {!qaAudit || Object.keys(qaAudit).length === 0 ? (
+                <div className="card text-center py-12">
+                  <p className="text-[#4B5563] mb-2">QA audit not yet completed</p>
+                  <p className="text-sm text-[#9CA3AF]">Complete the Quality Audit step to see validation results</p>
+                </div>
+              ) : (
+                <>
+                  {qaAudit.consistency_score !== undefined && (
                 <div className="card">
                   <h3 className="text-xl font-semibold text-[#0A0A0A] mb-4">Consistency Score</h3>
                   <div className="flex items-end gap-4">
@@ -492,6 +517,8 @@ const ViewReport = () => {
                   <h3 className="text-xl font-semibold text-[#0A0A0A] mb-3">Overall Assessment</h3>
                   <p className="text-base leading-relaxed text-[#4B5563]">{qaAudit.overall_assessment}</p>
                 </div>
+              )}
+                </>
               )}
             </div>
           )}

@@ -281,7 +281,7 @@ Provide 6 years historical data and 8 years forecast. Ensure all numbers are con
 async def create_strategic_report(input_data: StrategicReportInput):
     try:
         # Get existing research
-        research_doc = await db.market_research.find_one({("id": input_data.research_id}, {"_id": 0})
+        research_doc = await db.market_research.find_one({"id": input_data.research_id}, {"_id": 0})
         if not research_doc:
             raise HTTPException(status_code=404, detail="Research not found")
         
