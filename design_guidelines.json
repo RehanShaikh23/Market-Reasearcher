@@ -1,0 +1,77 @@
+{
+  "theme": "light",
+  "archetype": "4 (Swiss & High-Contrast)",
+  "typography": {
+    "heading_font": "Cabinet Grotesk",
+    "body_font": "IBM Plex Sans",
+    "mono_font": "IBM Plex Mono",
+    "hierarchy": {
+      "h1": "text-4xl tracking-tight font-black",
+      "h2": "text-2xl tracking-tight font-bold",
+      "h3": "text-xl font-semibold",
+      "h4": "text-lg font-medium",
+      "body": "text-sm leading-relaxed",
+      "data_labels": "text-xs font-mono uppercase tracking-[0.1em]",
+      "table_data": "text-sm tabular-nums"
+    }
+  },
+  "colors": {
+    "primary": "#002FA7",
+    "primary_hover": "#00227A",
+    "background": "#FFFFFF",
+    "surface": "#F9FAFB",
+    "surface_hover": "#F3F4F6",
+    "text_primary": "#0A0A0A",
+    "text_secondary": "#4B5563",
+    "text_tertiary": "#9CA3AF",
+    "border": "#E5E7EB",
+    "border_focus": "#002FA7",
+    "success": "#059669",
+    "warning": "#D97706",
+    "error": "#DC2626",
+    "chart_palettes": [
+      "#002FA7",
+      "#0A0A0A",
+      "#4B5563",
+      "#E5E7EB",
+      "#059669",
+      "#DC2626"
+    ]
+  },
+  "layout_and_spacing": {
+    "grid_system": "The Control Room Grid",
+    "container_padding": "p-6 md:p-8",
+    "gap_strategy": "gap-4 md:gap-6",
+    "card_padding": "p-4 md:p-6",
+    "border_radius": "rounded-sm",
+    "shadows": "none"
+  },
+  "surface_strategy": {
+    "dashboard_cards": "Flat background, 1px subtle border (border-gray-200), no shadow. Hover: border color darkens slightly, no lift.",
+    "header": "Solid background, hard bottom border (border-gray-200). z-50 sticky.",
+    "tables": "Dense, minimalist. Use tabular-nums. 1px bottom border on rows. No vertical borders. Flush left aligned data, right aligned numbers."
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#002FA7] text-white hover:bg-[#00227A] rounded-sm font-medium px-4 py-2 transition-colors",
+      "secondary": "bg-white text-[#0A0A0A] border border-[#E5E7EB] hover:bg-gray-50 rounded-sm font-medium px-4 py-2 transition-colors",
+      "ghost": "text-[#4B5563] hover:text-[#0A0A0A] hover:bg-gray-100 rounded-sm px-4 py-2 transition-colors"
+    },
+    "inputs": "bg-white border border-[#E5E7EB] rounded-sm px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#002FA7]/20 focus:border-[#002FA7] transition-all",
+    "charts": "Recharts. Use sharp lines, minimal axes, clear tooltips. Hide grid lines or make them extremely subtle.",
+    "tables": "Use Shadcn Table. Dense styling. Row hover bg-gray-50.",
+    "badges": "Minimalist. border border-gray-200 text-xs px-2 py-0.5 rounded-sm."
+  },
+  "media": {
+    "logo_url": "https://images.unsplash.com/photo-1713990983242-e65d22c36f35?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwyfHxtaW5pbWFsaXN0JTIwY29ycG9yYXRlJTIwbG9nbyUyMGFic3RyYWN0JTIwZ2VvbWV0cmljfGVufDB8fHx8MTc3NDYyNTI0N3ww&ixlib=rb-4.1.0&q=85",
+    "login_background_url": "https://images.unsplash.com/photo-1762279388979-6a430989284c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzd8MHwxfHNlYXJjaHwxfHxkYXRhJTIwdmlzdWFsaXphdGlvbiUyMGFic3RyYWN0JTIwbmV0d29yayUyMGxpbmVzfGVufDB8fHx8MTc3NDYyNTI0OHww&ixlib=rb-4.1.0&q=85",
+    "instructions_to_main_agent": "Use the logo in the top left of the header and sidebar. The login background can be used as an abstract visual on an empty state or auth screen. Do NOT use any other placeholder images."
+  },
+  "instructions_to_main_agent": {
+    "general": "Build a multi-step pipeline for market intelligence consisting of 4 steps: Market Structure, Quantitative Modelling, Strategic Intelligence, QA Audit. Strict adherence to Swiss & High-Contrast principles: dense data, extreme clarity, 1px solid borders, zero shadows, sharp corners.",
+    "forms": "Use Shadcn components for complex forms. Do not build custom selects or datepickers.",
+    "testing": "All interactive elements MUST include 'data-testid' attributes in kebab-case.",
+    "icons": "Use Phosphor Icons (@phosphor-icons/react) for a professional, crisp look.",
+    "tables": "Data density is key. Use mono fonts for table numbers to align columns perfectly."
+  }
+}
