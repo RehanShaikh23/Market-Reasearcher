@@ -34,22 +34,42 @@ const ViewReport = () => {
 
   const handlePDFExport = async () => {
     try {
-      const response = await axios.get(`${API}/research/${id}/pdf`, {
-        responseType: 'blob'
-      });
+      const downloadUrl = `${API}/research/${id}/pdf`;
       
-      const url = window.URL.createObjectURL(new Blob([response.data]));
+      // Try using fetch with blob for better compatibility
+      const response = await fetch(downloadUrl);
+      const blob = await response.blob();
+      
+      // Create blob URL
+      const blobUrl = window.URL.createObjectURL(blob);
+      
+      // Create download link
       const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `market_research_${id}.pdf`);
+      link.href = blobUrl;
+      link.download = `market_research_${id}.pdf`;
+      link.style.display = 'none';
+      
+      // Append to body, click, and remove
       document.body.appendChild(link);
       link.click();
-      link.remove();
       
-      toast.success('PDF downloaded successfully');
+      // Cleanup
+      setTimeout(() => {
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(blobUrl);
+      }, 100);
+      
+      toast.success('PDF download started - check your downloads folder');
     } catch (error) {
       console.error('Error downloading PDF:', error);
-      toast.error('Failed to download PDF');
+      
+      // Fallback: Open in new tab
+      try {
+        window.open(`${API}/research/${id}/pdf`, '_blank');
+        toast.info('PDF opened in new tab - use browser Save As to download');
+      } catch (fallbackError) {
+        toast.error('Failed to download PDF. Please try again.');
+      }
     }
   };
 
@@ -118,14 +138,24 @@ const ViewReport = () => {
             <ArrowLeft size={20} />
             <span className="font-medium">Back to Dashboard</span>
           </button>
-          <button
-            data-testid="export-pdf-btn"
-            onClick={handlePDFExport}
-            className="btn-primary flex items-center gap-2"
-          >
-            <DownloadSimple size={20} weight="bold" />
-            Export PDF
-          </button>
+          <div className="flex items-center gap-3">
+            <a
+              href={`${API}/research/${id}/pdf`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary flex items-center gap-2 text-sm"
+            >
+              Open PDF
+            </a>
+            <button
+              data-testid="export-pdf-btn"
+              onClick={handlePDFExport}
+              className="btn-primary flex items-center gap-2"
+            >
+              <DownloadSimple size={20} weight="bold" />
+              Download PDF
+            </button>
+          </div>
         </div>
       </header>
 
