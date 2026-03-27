@@ -37,6 +37,7 @@ api_router = APIRouter(prefix="/api")
 
 # LLM Configuration
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
+USE_DEMO_MODE = os.environ.get('USE_DEMO_MODE', 'auto')  # auto, always, never
 
 # Models
 class MarketStructureInput(BaseModel):
@@ -91,7 +92,7 @@ class ResearchListItem(BaseModel):
     status: str
 
 # Helper function to call Claude
-async def call_claude(system_message: str, user_message: str, session_id: str = "default") -> str:
+async def call_claude(system_message: str, user_message: str, session_id: str = "default", timeout: int = 10) -> str:
     try:
         chat = LlmChat(
             api_key=EMERGENT_LLM_KEY,
@@ -160,6 +161,10 @@ Segmentation preference: {input_data.segmentation or 'Standard industry segmenta
 Ensure segments are MECE (Mutually Exclusive, Collectively Exhaustive)."""
         
         try:
+            # Check if we should skip API and use demo mode
+            if USE_DEMO_MODE == 'always':
+                raise HTTPException(status_code=402, detail="Demo mode enabled")
+            
             response = await call_claude(system_msg, user_msg, f"structure_{uuid.uuid4()}")
             
             # Parse JSON from response
@@ -175,8 +180,8 @@ Ensure segments are MECE (Mutually Exclusive, Collectively Exhaustive)."""
         
         except HTTPException as he:
             # If budget exceeded (402), use demo data
-            if he.status_code == 402:
-                logging.info("Using demo data due to budget constraints")
+            if he.status_code == 402 or USE_DEMO_MODE != 'never':
+                logging.info("Using demo data due to budget constraints or demo mode enabled")
                 structure_data = {
                     "market_definition": f"{input_data.market_name} encompasses all products, services, and technologies within the defined scope, analyzed across specified geographic regions and market segments.",
                     "in_scope": [
@@ -246,7 +251,7 @@ Ensure segments are MECE (Mutually Exclusive, Collectively Exhaustive)."""
 async def create_quantitative_model(input_data: QuantitativeModelInput):
     try:
         # Get existing research
-        research_doc = await db.market_research.find_one({" id": input_data.research_id}, {"_id": 0})
+        research_doc = await db.market_research.find_one({"id": input_data.research_id}, {"_id": 0})
         if not research_doc:
             raise HTTPException(status_code=404, detail="Research not found")
         
@@ -254,6 +259,10 @@ async def create_quantitative_model(input_data: QuantitativeModelInput):
         
         # Try AI generation first, fall back to demo data
         try:
+            # Check if we should skip API and use demo mode
+            if USE_DEMO_MODE == 'always':
+                raise HTTPException(status_code=402, detail="Demo mode enabled")
+            
             system_msg = """You are a quantitative market analyst. Generate detailed market sizing with historical and forecast data.
         
 Provide response in JSON format:
@@ -302,8 +311,8 @@ Provide 6 years historical data and 8 years forecast. Ensure all numbers are con
                     quant_data = {"raw_response": response}
         
         except HTTPException as he:
-            if he.status_code == 402:
-                logging.info("Using demo quantitative data due to budget constraints")
+            if he.status_code == 402 or USE_DEMO_MODE != 'never':
+                logging.info("Using demo quantitative data due to budget constraints or demo mode enabled")
                 quant_data = generate_mock_quantitative_model(
                     market_structure.get('market_name', 'Market'),
                     market_structure.get('base_year', 2024),
@@ -395,6 +404,10 @@ Regional Distribution:
 Write a comprehensive strategic report using ONLY the data provided. No new numbers."""
         
         try:
+            # Check if we should skip API and use demo mode
+            if USE_DEMO_MODE == 'always':
+                raise HTTPException(status_code=402, detail="Demo mode enabled")
+            
             response = await call_claude(system_msg, user_msg, f"strategic_{input_data.research_id}")
             
             # Parse JSON
@@ -409,8 +422,8 @@ Write a comprehensive strategic report using ONLY the data provided. No new numb
                     strategic_data = {"raw_response": response}
         
         except HTTPException as he:
-            if he.status_code == 402:
-                logging.info("Using demo strategic data due to budget constraints")
+            if he.status_code == 402 or USE_DEMO_MODE != 'never':
+                logging.info("Using demo strategic data due to budget constraints or demo mode enabled")
                 strategic_data = generate_mock_strategic_report(market_structure.get('market_name', 'Market'))
                 strategic_data["demo_mode"] = True
             else:
@@ -486,6 +499,10 @@ Check for:
 Provide consistency score 0-100."""
         
         try:
+            # Check if we should skip API and use demo mode
+            if USE_DEMO_MODE == 'always':
+                raise HTTPException(status_code=402, detail="Demo mode enabled")
+            
             response = await call_claude(system_msg, user_msg, f"audit_{input_data.research_id}")
             
             # Parse JSON
@@ -500,8 +517,8 @@ Provide consistency score 0-100."""
                     audit_data = {"raw_response": response}
         
         except HTTPException as he:
-            if he.status_code == 402:
-                logging.info("Using demo audit data due to budget constraints")
+            if he.status_code == 402 or USE_DEMO_MODE != 'never':
+                logging.info("Using demo audit data due to budget constraints or demo mode enabled")
                 audit_data = generate_mock_qa_audit()
                 audit_data["demo_mode"] = True
             else:
