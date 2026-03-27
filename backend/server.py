@@ -19,6 +19,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from demo_data import generate_mock_quantitative_model, generate_mock_strategic_report, generate_mock_qa_audit
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -129,7 +130,7 @@ async def root():
 @api_router.post("/research/structure")
 async def create_market_structure(input_data: MarketStructureInput):
     try:
-        # Generate market structure using Claude
+        # Try to generate market structure using Claude
         system_msg = """You are a senior market research analyst. Your job is to create a detailed market structure framework.
         
 Provide your response in JSON format with the following structure:
@@ -158,19 +159,59 @@ Segmentation preference: {input_data.segmentation or 'Standard industry segmenta
 
 Ensure segments are MECE (Mutually Exclusive, Collectively Exhaustive)."""
         
-        response = await call_claude(system_msg, user_msg, f"structure_{uuid.uuid4()}")
-        
-        # Parse JSON from response
         try:
-            structure_data = json.loads(response)
-        except:
-            # If response is not pure JSON, try to extract it
-            import re
-            json_match = re.search(r'\{[\s\S]*\}', response)
-            if json_match:
-                structure_data = json.loads(json_match.group())
+            response = await call_claude(system_msg, user_msg, f"structure_{uuid.uuid4()}")
+            
+            # Parse JSON from response
+            try:
+                structure_data = json.loads(response)
+            except:
+                import re
+                json_match = re.search(r'\{[\s\S]*\}', response)
+                if json_match:
+                    structure_data = json.loads(json_match.group())
+                else:
+                    structure_data = {"raw_response": response}
+        
+        except HTTPException as he:
+            # If budget exceeded (402), use demo data
+            if he.status_code == 402:
+                logging.info("Using demo data due to budget constraints")
+                structure_data = {
+                    "market_definition": f"{input_data.market_name} encompasses all products, services, and technologies within the defined scope, analyzed across specified geographic regions and market segments.",
+                    "in_scope": [
+                        "Core products and services directly related to the market",
+                        "Related technologies and platforms",
+                        "Direct market participants and competitors",
+                        "Primary customer segments and use cases"
+                    ],
+                    "out_of_scope": [
+                        "Indirect or tangentially related markets",
+                        "Substitute products from different industries",
+                        "Adjacent markets unless specifically mentioned",
+                        "Historical segments no longer active"
+                    ],
+                    "segment_hierarchy": {
+                        "level_1": ["Premium Segment", "Mid-Market Segment", "Budget Segment"],
+                        "level_2": {
+                            "Premium Segment": ["Enterprise", "High-End Consumer"],
+                            "Mid-Market Segment": ["SMB", "Mass Market Consumer"],
+                            "Budget Segment": ["Entry-Level Business", "Price-Conscious Consumer"]
+                        }
+                    },
+                    "geographic_hierarchy": {
+                        "regions": ["Asia-Pacific", "Europe", "North America", "Rest of World"],
+                        "countries": {
+                            "Asia-Pacific": input_data.countries if any(c in ["China", "Japan", "India", "South Korea"] for c in input_data.countries) else ["China", "Japan"],
+                            "Europe": input_data.countries if any(c in ["United Kingdom", "Germany", "France", "European Union"] for c in input_data.countries) else ["European Union"],
+                            "North America": input_data.countries if any(c in ["United States", "Canada"] for c in input_data.countries) else ["United States"],
+                            "Rest of World": []
+                        }
+                    },
+                    "demo_mode": True
+                }
             else:
-                structure_data = {"raw_response": response}
+                raise
         
         # Create research record
         research = MarketResearch(
@@ -191,9 +232,12 @@ Ensure segments are MECE (Mutually Exclusive, Collectively Exhaustive)."""
         return {
             "research_id": research.id,
             "market_structure": research.market_structure,
-            "status": research.status
+            "status": research.status,
+            "demo_mode": structure_data.get("demo_mode", False)
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logging.error(f"Error in create_market_structure: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -202,13 +246,15 @@ Ensure segments are MECE (Mutually Exclusive, Collectively Exhaustive)."""
 async def create_quantitative_model(input_data: QuantitativeModelInput):
     try:
         # Get existing research
-        research_doc = await db.market_research.find_one({"id": input_data.research_id}, {"_id": 0})
+        research_doc = await db.market_research.find_one({" id": input_data.research_id}, {"_id": 0})
         if not research_doc:
             raise HTTPException(status_code=404, detail="Research not found")
         
         market_structure = research_doc.get('market_structure', {})
         
-        system_msg = """You are a quantitative market analyst. Generate detailed market sizing with historical and forecast data.
+        # Try AI generation first, fall back to demo data
+        try:
+            system_msg = """You are a quantitative market analyst. Generate detailed market sizing with historical and forecast data.
         
 Provide response in JSON format:
 {
@@ -229,7 +275,7 @@ Provide response in JSON format:
   "assumptions": []
 }"""
         
-        user_msg = f"""Generate quantitative market model for:
+            user_msg = f"""Generate quantitative market model for:
 
 Market: {market_structure.get('market_name')}
 Base Year: {market_structure.get('base_year')}
@@ -242,18 +288,30 @@ Regions: {json.dumps(market_structure.get('geographic_hierarchy', {}))}
 
 Provide 6 years historical data and 8 years forecast. Ensure all numbers are consistent and add up correctly."""
         
-        response = await call_claude(system_msg, user_msg, f"quant_{input_data.research_id}")
+            response = await call_claude(system_msg, user_msg, f"quant_{input_data.research_id}")
+            
+            # Parse JSON
+            try:
+                quant_data = json.loads(response)
+            except:
+                import re
+                json_match = re.search(r'\{[\s\S]*\}', response)
+                if json_match:
+                    quant_data = json.loads(json_match.group())
+                else:
+                    quant_data = {"raw_response": response}
         
-        # Parse JSON
-        try:
-            quant_data = json.loads(response)
-        except:
-            import re
-            json_match = re.search(r'\{[\s\S]*\}', response)
-            if json_match:
-                quant_data = json.loads(json_match.group())
+        except HTTPException as he:
+            if he.status_code == 402:
+                logging.info("Using demo quantitative data due to budget constraints")
+                quant_data = generate_mock_quantitative_model(
+                    market_structure.get('market_name', 'Market'),
+                    market_structure.get('base_year', 2024),
+                    market_structure.get('currency', 'USD')
+                )
+                quant_data["demo_mode"] = True
             else:
-                quant_data = {"raw_response": response}
+                raise
         
         # Update research
         await db.market_research.update_one(
@@ -270,9 +328,12 @@ Provide 6 years historical data and 8 years forecast. Ensure all numbers are con
         return {
             "research_id": input_data.research_id,
             "quantitative_model": quant_data,
-            "status": "strategic_pending"
+            "status": "strategic_pending",
+            "demo_mode": quant_data.get("demo_mode", False)
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logging.error(f"Error in create_quantitative_model: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -333,18 +394,27 @@ Regional Distribution:
 
 Write a comprehensive strategic report using ONLY the data provided. No new numbers."""
         
-        response = await call_claude(system_msg, user_msg, f"strategic_{input_data.research_id}")
-        
-        # Parse JSON
         try:
-            strategic_data = json.loads(response)
-        except:
-            import re
-            json_match = re.search(r'\{[\s\S]*\}', response)
-            if json_match:
-                strategic_data = json.loads(json_match.group())
+            response = await call_claude(system_msg, user_msg, f"strategic_{input_data.research_id}")
+            
+            # Parse JSON
+            try:
+                strategic_data = json.loads(response)
+            except:
+                import re
+                json_match = re.search(r'\{[\s\S]*\}', response)
+                if json_match:
+                    strategic_data = json.loads(json_match.group())
+                else:
+                    strategic_data = {"raw_response": response}
+        
+        except HTTPException as he:
+            if he.status_code == 402:
+                logging.info("Using demo strategic data due to budget constraints")
+                strategic_data = generate_mock_strategic_report(market_structure.get('market_name', 'Market'))
+                strategic_data["demo_mode"] = True
             else:
-                strategic_data = {"raw_response": response}
+                raise
         
         # Update research
         await db.market_research.update_one(
@@ -361,7 +431,8 @@ Write a comprehensive strategic report using ONLY the data provided. No new numb
         return {
             "research_id": input_data.research_id,
             "strategic_report": strategic_data,
-            "status": "audit_pending"
+            "status": "audit_pending",
+            "demo_mode": strategic_data.get("demo_mode", False)
         }
         
     except HTTPException:
@@ -414,18 +485,27 @@ Check for:
 
 Provide consistency score 0-100."""
         
-        response = await call_claude(system_msg, user_msg, f"audit_{input_data.research_id}")
-        
-        # Parse JSON
         try:
-            audit_data = json.loads(response)
-        except:
-            import re
-            json_match = re.search(r'\{[\s\S]*\}', response)
-            if json_match:
-                audit_data = json.loads(json_match.group())
+            response = await call_claude(system_msg, user_msg, f"audit_{input_data.research_id}")
+            
+            # Parse JSON
+            try:
+                audit_data = json.loads(response)
+            except:
+                import re
+                json_match = re.search(r'\{[\s\S]*\}', response)
+                if json_match:
+                    audit_data = json.loads(json_match.group())
+                else:
+                    audit_data = {"raw_response": response}
+        
+        except HTTPException as he:
+            if he.status_code == 402:
+                logging.info("Using demo audit data due to budget constraints")
+                audit_data = generate_mock_qa_audit()
+                audit_data["demo_mode"] = True
             else:
-                audit_data = {"raw_response": response}
+                raise
         
         # Update research
         await db.market_research.update_one(
@@ -442,7 +522,8 @@ Provide consistency score 0-100."""
         return {
             "research_id": input_data.research_id,
             "qa_audit": audit_data,
-            "status": "completed"
+            "status": "completed",
+            "demo_mode": audit_data.get("demo_mode", False)
         }
         
     except Exception as e:

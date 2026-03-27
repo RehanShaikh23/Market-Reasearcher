@@ -54,7 +54,11 @@ const NewResearch = () => {
       });
       
       setResearchId(response.data.research_id);
-      toast.success('Market structure created successfully');
+      if (response.data.demo_mode) {
+        toast.success('Market structure created (using demo data due to API budget)', { duration: 5000 });
+      } else {
+        toast.success('Market structure created successfully');
+      }
       setCurrentStep(2);
     } catch (error) {
       console.error('Error creating structure:', error);
@@ -79,7 +83,11 @@ const NewResearch = () => {
         ...quantData
       });
       
-      toast.success('Quantitative model generated');
+      if (response.data.demo_mode) {
+        toast.success('Quantitative model generated (using demo data)', { duration: 5000 });
+      } else {
+        toast.success('Quantitative model generated');
+      }
       setCurrentStep(3);
     } catch (error) {
       console.error('Error creating quantitative model:', error);
@@ -96,7 +104,11 @@ const NewResearch = () => {
         research_id: researchId
       });
       
-      toast.success('Strategic report generated');
+      if (response.data.demo_mode) {
+        toast.success('Strategic report generated (using demo data)', { duration: 5000 });
+      } else {
+        toast.success('Strategic report generated');
+      }
       setCurrentStep(4);
     } catch (error) {
       console.error('Error creating strategic report:', error);
@@ -113,7 +125,11 @@ const NewResearch = () => {
         research_id: researchId
       });
       
-      toast.success('Quality audit completed');
+      if (response.data.demo_mode) {
+        toast.success('Quality audit completed (using demo data)', { duration: 5000 });
+      } else {
+        toast.success('Quality audit completed');
+      }
       setTimeout(() => {
         navigate(`/report/${researchId}`);
       }, 1000);
