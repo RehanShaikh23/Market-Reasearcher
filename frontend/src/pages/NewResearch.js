@@ -4,6 +4,7 @@ import axios from 'axios';
 import { ArrowLeft, ArrowRight, Check } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import BudgetInfoBanner from '@/components/BudgetInfoBanner';
+import ProcessingIndicator from '@/components/ProcessingIndicator';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -14,6 +15,16 @@ const NewResearch = () => {
   const [loading, setLoading] = useState(false);
   const [researchId, setResearchId] = useState(null);
   const [showBanner, setShowBanner] = useState(true);
+  const [processingTime, setProcessingTime] = useState(0);
+  const [estimatedTime, setEstimatedTime] = useState(0);
+
+  // Time estimates for each step (in seconds)
+  const timeEstimates = {
+    1: 15, // Market Structure: 15 seconds
+    2: 25, // Quantitative Model: 25 seconds
+    3: 30, // Strategic Report: 30 seconds
+    4: 20  // QA Audit: 20 seconds
+  };
 
   // Form data for each step
   const [structureData, setStructureData] = useState({
@@ -45,6 +56,16 @@ const NewResearch = () => {
     }
 
     setLoading(true);
+    setEstimatedTime(timeEstimates[1]);
+    setProcessingTime(0);
+
+    // Start timer
+    const startTime = Date.now();
+    const timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      setProcessingTime(elapsed);
+    }, 1000);
+
     try {
       const response = await axios.post(`${API}/research/structure`, {
         ...structureData,
@@ -53,6 +74,7 @@ const NewResearch = () => {
           : ['United States', 'China', 'European Union']
       });
       
+      clearInterval(timer);
       setResearchId(response.data.research_id);
       if (response.data.demo_mode) {
         toast.success('Market structure created (using demo data due to API budget)', { duration: 5000 });
@@ -61,6 +83,7 @@ const NewResearch = () => {
       }
       setCurrentStep(2);
     } catch (error) {
+      clearInterval(timer);
       console.error('Error creating structure:', error);
       const errorMsg = error.response?.data?.detail || 'Failed to create market structure';
       
@@ -71,18 +94,30 @@ const NewResearch = () => {
         toast.error(errorMsg);
       }
     } finally {
+      clearInterval(timer);
       setLoading(false);
+      setProcessingTime(0);
     }
   };
 
   const handleQuantitativeSubmit = async () => {
     setLoading(true);
+    setEstimatedTime(timeEstimates[2]);
+    setProcessingTime(0);
+
+    const startTime = Date.now();
+    const timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      setProcessingTime(elapsed);
+    }, 1000);
+
     try {
       const response = await axios.post(`${API}/research/quantitative`, {
         research_id: researchId,
         ...quantData
       });
       
+      clearInterval(timer);
       if (response.data.demo_mode) {
         toast.success('Quantitative model generated (using demo data)', { duration: 5000 });
       } else {
@@ -90,20 +125,33 @@ const NewResearch = () => {
       }
       setCurrentStep(3);
     } catch (error) {
+      clearInterval(timer);
       console.error('Error creating quantitative model:', error);
       toast.error(error.response?.data?.detail || 'Failed to generate quantitative model');
     } finally {
+      clearInterval(timer);
       setLoading(false);
+      setProcessingTime(0);
     }
   };
 
   const handleStrategicSubmit = async () => {
     setLoading(true);
+    setEstimatedTime(timeEstimates[3]);
+    setProcessingTime(0);
+
+    const startTime = Date.now();
+    const timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      setProcessingTime(elapsed);
+    }, 1000);
+
     try {
       const response = await axios.post(`${API}/research/strategic`, {
         research_id: researchId
       });
       
+      clearInterval(timer);
       if (response.data.demo_mode) {
         toast.success('Strategic report generated (using demo data)', { duration: 5000 });
       } else {
@@ -111,20 +159,33 @@ const NewResearch = () => {
       }
       setCurrentStep(4);
     } catch (error) {
+      clearInterval(timer);
       console.error('Error creating strategic report:', error);
       toast.error(error.response?.data?.detail || 'Failed to generate strategic report');
     } finally {
+      clearInterval(timer);
       setLoading(false);
+      setProcessingTime(0);
     }
   };
 
   const handleAuditSubmit = async () => {
     setLoading(true);
+    setEstimatedTime(timeEstimates[4]);
+    setProcessingTime(0);
+
+    const startTime = Date.now();
+    const timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      setProcessingTime(elapsed);
+    }, 1000);
+
     try {
       const response = await axios.post(`${API}/research/audit`, {
         research_id: researchId
       });
       
+      clearInterval(timer);
       if (response.data.demo_mode) {
         toast.success('Quality audit completed (using demo data)', { duration: 5000 });
       } else {
@@ -134,15 +195,27 @@ const NewResearch = () => {
         navigate(`/report/${researchId}`);
       }, 1000);
     } catch (error) {
+      clearInterval(timer);
       console.error('Error creating audit:', error);
       toast.error(error.response?.data?.detail || 'Failed to complete audit');
     } finally {
+      clearInterval(timer);
       setLoading(false);
+      setProcessingTime(0);
     }
   };
 
   return (
     <div className="min-h-screen bg-white">
+      {/* Processing Indicator Overlay */}
+      {loading && (
+        <ProcessingIndicator 
+          estimatedTime={estimatedTime}
+          elapsedTime={processingTime}
+          stepName={steps[currentStep - 1]?.name || 'Step'}
+        />
+      )}
+
       {/* Header */}
       <header className="header border-b border-gray-200 bg-white sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-6 md:px-8 py-4 flex items-center justify-between">
