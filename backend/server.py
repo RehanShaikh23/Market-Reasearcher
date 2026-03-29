@@ -176,19 +176,29 @@ Ensure segments are MECE (Mutually Exclusive, Collectively Exhaustive)."""
                 raise HTTPException(status_code=402, detail="Demo mode enabled")
             
             response = await call_nvidia_nim(system_msg, user_msg, f"structure_{uuid.uuid4()}")
+            logging.info(f"NVIDIA NIM response received, length: {len(response)}")
             
             # Parse JSON from response
             try:
                 structure_data = json.loads(response)
-            except:
+            except json.JSONDecodeError as je:
+                logging.warning(f"JSON parse failed, trying to extract: {str(je)}")
                 import re
                 json_match = re.search(r'\{[\s\S]*\}', response)
                 if json_match:
-                    structure_data = json.loads(json_match.group())
+                    try:
+                        structure_data = json.loads(json_match.group())
+                    except:
+                        # If still fails, wrap the response
+                        structure_data = {
+                            "market_definition": response[:500],
+                            "raw_response": response
+                        }
                 else:
                     structure_data = {"raw_response": response}
         
         except HTTPException as he:
+            logging.error(f"HTTPException in structure: {he.status_code} - {he.detail}")
             # If budget exceeded (402), use demo data
             if he.status_code == 402 or USE_DEMO_MODE != 'never':
                 logging.info("Using demo data due to budget constraints or demo mode enabled")
@@ -254,8 +264,8 @@ Ensure segments are MECE (Mutually Exclusive, Collectively Exhaustive)."""
     except HTTPException:
         raise
     except Exception as e:
-        logging.error(f"Error in create_market_structure: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logging.error(f"Error in create_market_structure: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to generate structure: {str(e)}")
 
 @api_router.post("/research/quantitative")
 async def create_quantitative_model(input_data: QuantitativeModelInput):
