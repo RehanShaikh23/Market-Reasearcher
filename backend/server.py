@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any
 import uuid
 from datetime import datetime, timezone
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from openai import AsyncOpenAI
 import json
 from fastapi.responses import FileResponse, StreamingResponse
 import io
@@ -36,7 +36,8 @@ app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
 # LLM Configuration
-EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
+NVIDIA_API_KEY = os.environ.get('NVIDIA_API_KEY')
+NIM_BASE_URL = os.environ.get('NIM_BASE_URL', 'https://integrate.api.nvidia.com/v1')
 USE_DEMO_MODE = os.environ.get('USE_DEMO_MODE', 'auto')  # auto, always, never
 
 # Models
@@ -91,37 +92,46 @@ class ResearchListItem(BaseModel):
     created_at: datetime
     status: str
 
-# Helper function to call Claude
-async def call_claude(system_message: str, user_message: str, session_id: str = "default", timeout: int = 10) -> str:
+
+# Helper function to call NVIDIA NIM
+async def call_nvidia_nim(system_message: str, user_message: str, session_id: str = "default") -> str:
+    """Call NVIDIA NIM API for text generation"""
     try:
-        chat = LlmChat(
-            api_key=EMERGENT_LLM_KEY,
-            session_id=session_id,
-            system_message=system_message
+        client = AsyncOpenAI(
+            base_url=NIM_BASE_URL,
+            api_key=NVIDIA_API_KEY
         )
-        chat.with_model("anthropic", "claude-sonnet-4-5-20250929")
         
-        message = UserMessage(text=user_message)
-        response = await chat.send_message(message)
-        return response
+        response = await client.chat.completions.create(
+            model="meta/llama-3.1-70b-instruct",
+            messages=[
+                {"role": "system", "content": system_message},
+                {"role": "user", "content": user_message}
+            ],
+            temperature=0.7,
+            top_p=0.9,
+            max_tokens=2048
+        )
+        
+        return response.choices[0].message.content
     except Exception as e:
         error_msg = str(e)
-        logging.error(f"Error calling Claude: {error_msg}")
+        logging.error(f"Error calling NVIDIA NIM: {error_msg}")
         
-        # Check for budget exceeded error
-        if "Budget has been exceeded" in error_msg or "budget" in error_msg.lower():
+        # Check for specific error types
+        if "401" in error_msg or "authentication" in error_msg.lower():
             raise HTTPException(
-                status_code=402,
-                detail="API budget exceeded. Please add balance to your Emergent LLM key at Profile -> Universal Key -> Add Balance, or provide your own Claude API key."
+                status_code=401,
+                detail="NVIDIA API authentication failed. Please check your API key."
             )
-        # Check for 502 errors
-        elif "502" in error_msg or "BadGateway" in error_msg:
+        elif "429" in error_msg or "rate limit" in error_msg.lower():
             raise HTTPException(
-                status_code=503,
-                detail="AI service temporarily unavailable. Please try again in a moment."
+                status_code=429,
+                detail="Rate limit exceeded. Please try again later."
             )
         else:
             raise HTTPException(status_code=500, detail=f"AI processing error: {error_msg}")
+
 
 # Routes
 @api_router.get("/")
@@ -165,7 +175,7 @@ Ensure segments are MECE (Mutually Exclusive, Collectively Exhaustive)."""
             if USE_DEMO_MODE == 'always':
                 raise HTTPException(status_code=402, detail="Demo mode enabled")
             
-            response = await call_claude(system_msg, user_msg, f"structure_{uuid.uuid4()}")
+            response = await call_nvidia_nim(system_msg, user_msg, f"structure_{uuid.uuid4()}")
             
             # Parse JSON from response
             try:
@@ -297,7 +307,7 @@ Regions: {json.dumps(market_structure.get('geographic_hierarchy', {}))}
 
 Provide 6 years historical data and 8 years forecast. Ensure all numbers are consistent and add up correctly."""
         
-            response = await call_claude(system_msg, user_msg, f"quant_{input_data.research_id}")
+            response = await call_nvidia_nim(system_msg, user_msg, f"quant_{input_data.research_id}")
             
             # Parse JSON
             try:
@@ -408,7 +418,7 @@ Write a comprehensive strategic report using ONLY the data provided. No new numb
             if USE_DEMO_MODE == 'always':
                 raise HTTPException(status_code=402, detail="Demo mode enabled")
             
-            response = await call_claude(system_msg, user_msg, f"strategic_{input_data.research_id}")
+            response = await call_nvidia_nim(system_msg, user_msg, f"strategic_{input_data.research_id}")
             
             # Parse JSON
             try:
@@ -503,7 +513,7 @@ Provide consistency score 0-100."""
             if USE_DEMO_MODE == 'always':
                 raise HTTPException(status_code=402, detail="Demo mode enabled")
             
-            response = await call_claude(system_msg, user_msg, f"audit_{input_data.research_id}")
+            response = await call_nvidia_nim(system_msg, user_msg, f"audit_{input_data.research_id}")
             
             # Parse JSON
             try:
